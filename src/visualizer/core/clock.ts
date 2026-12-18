@@ -185,3 +185,12 @@ function unchanged(clock: PlaybackClock): ClockTransition {
 function withEffects(clock: PlaybackClock, effects: ClockEffect[]): ClockTransition {
     return { clock, effects };
 }
+
+/** A live graph can keep processing silent quanta between notes or during a transport pause. */
+export function advanceLiveClock(
+    clock: PlaybackClock, playing: boolean, elapsed: number,
+): ClockTransition {
+    const transition = advanceClock(clock, { kind: playing ? 'resumed' : 'pause' });
+    if (!playing || isFrozen(clock) || elapsed <= 0) return transition;
+    return advanceClock(clock, { kind: 'time', playbackTime: clock.playbackTime + elapsed });
+}

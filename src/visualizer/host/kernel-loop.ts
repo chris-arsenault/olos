@@ -9,6 +9,7 @@
 
 import {
     advanceClock,
+    advanceLiveClock,
     playbackDelta,
     initialClock,
     isFrozen,
@@ -47,7 +48,7 @@ import {
 } from '../core/performance';
 import type { AuthoredProblem, AuthoredScene } from '../core/authored-scene';
 import type { ParameterBinding } from '../core/bindings';
-import { acquireTap, type AudioTap } from './audio-tap';
+import { acquireNodeTap, acquireTap, type AudioTap } from './audio-tap';
 import { initialMediaEvents, subscribeMediaEvents } from './media-events';
 import { createRenderer, type Renderer, type RendererFailure } from './renderer';
 
@@ -150,8 +151,16 @@ export interface KernelControlHandle {
     setNodeBindings(nodeId: string, bindings: readonly ParameterBinding[]): boolean;
 }
 
-export interface KernelOptions {
-    element: HTMLMediaElement;
+type KernelInput =
+    | { element: HTMLMediaElement }
+    | {
+        /** The host owns this output, its speaker path, and the lifetime of its AudioContext. */
+        source: AudioNode;
+        /** True while the host transport or a live audition is playing. */
+        isPlaying: () => boolean;
+    };
+
+export type KernelOptions = KernelInput & {
     /** Current track identity. Changing it is what bumps the clock's generation. */
     trackId: string | null;
     trackDurationSeconds: number;
@@ -172,7 +181,7 @@ export interface KernelOptions {
      * the thing under test is stuttering.
      */
     readoutHz?: number;
-}
+};
 
 export interface KernelHandle extends KernelControlHandle {
     setConductor(next?: Conductor): void;
@@ -189,7 +198,9 @@ export interface KernelHandle extends KernelControlHandle {
 const READOUT_HZ = 12;
 
 export function startKernel(options: KernelOptions): KernelHandle {
-    const { element, onReadout } = options;
+    const { onReadout } = options;
+    const element = 'element' in options ? options.element : undefined;
+    let lastAudioTime = 'source' in options ? options.source.context.currentTime : 0;
 
     let clock = initialClock;
     let features = createFeatureBusState();
@@ -204,11 +215,10 @@ export function startKernel(options: KernelOptions): KernelHandle {
     const initial = advanceClock(clock, { kind: 'track-changed', trackId, duration: trackDuration });
     clock = initial.clock;
     let initialEffects = initial.effects;
-    for (const event of initialMediaEvents(element)) {
-        emit(event);
+    if (element) {
+        for (const event of initialMediaEvents(element)) emit(event);
     }
-
-    const unsubscribe = subscribeMediaEvents(element, emit);
+    const unsubscribe = element && subscribeMediaEvents(element, emit);
 
     let running = true;
     let frameHandle = 0;
@@ -334,7 +344,8 @@ export function startKernel(options: KernelOptions): KernelHandle {
         await publishAssets(assets);
     })();
 
-    void acquireTap(element)
+    const pendingTap = 'source' in options ? acquireNodeTap(options.source) : acquireTap(options.element);
+    void pendingTap
         .then(async (acquired) => {
             if (!running) {
                 acquired.dispose();
@@ -369,7 +380,15 @@ export function startKernel(options: KernelOptions): KernelHandle {
 
         // Section 6.2 and 6.3: a frozen clock advances nothing. Passing zero here is what freezes
         // smoothing, beat phase, and every simulator that will later read this delta.
-        clock = advanceClock(clock, { kind: 'time', playbackTime: element.currentTime }).clock;
+        if ('source' in options) {
+            const { currentTime, state } = options.source.context;
+            const live = advanceLiveClock(clock, state === 'running' && options.isPlaying(), currentTime - lastAudioTime);
+            lastAudioTime = currentTime;
+            clock = live.clock;
+            effects.push(...live.effects);
+        } else {
+            clock = advanceClock(clock, { kind: 'time', playbackTime: options.element.currentTime }).clock;
+        }
         const frozen = isFrozen(clock);
         const deltaSeconds = playbackDelta(previous, clock, effects);
 
@@ -378,7 +397,7 @@ export function startKernel(options: KernelOptions): KernelHandle {
 
             // Autoplay policy can suspend the context after it was started. Recover on the frames
             // where audio is genuinely playing.
-            if (tap.context.state === 'suspended' && !element.paused) {
+            if (element && tap.context.state === 'suspended' && !element.paused) {
                 void tap.resume();
             }
 
@@ -632,7 +651,7 @@ export function startKernel(options: KernelOptions): KernelHandle {
         stop() {
             running = false;
             cancelAnimationFrame(frameHandle);
-            unsubscribe();
+            unsubscribe?.();
             spectrum?.dispose();
             renderer?.dispose();
             // The tap's media-element source is never detached; only the analysis branch is released.

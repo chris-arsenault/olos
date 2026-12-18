@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import {
     advanceClock,
+    advanceLiveClock,
     initialClock,
     isFrozen,
     playbackDelta,
@@ -212,4 +213,16 @@ describe('playback clock', () => {
 
         expect(again.effects).toEqual([]);
     });
+});
+
+test('live graphs integrate the audio clock only across consecutive playing samples', () => {
+    const start = advanceLiveClock(initialClock, true, 45);
+    expect(start.clock.playbackTime).toBe(0);
+    const live = advanceLiveClock(start.clock, true, 0.12);
+    expect(live.clock.playbackTime).toBe(0.12);
+    const paused = advanceLiveClock(live.clock, false, 17);
+    expect(isFrozen(paused.clock)).toBe(true);
+    const resume = advanceLiveClock(paused.clock, true, 3);
+    expect(resume.clock.playbackTime).toBe(0.12);
+    expect(resume.effects).toContain('suppress-transients');
 });

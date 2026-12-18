@@ -6,7 +6,7 @@
  * has already rerouted the element's audio for the page's lifetime.
  */
 
-export type PlaybackEngine = 'pending' | 'native-hls' | 'hls-js' | 'media-element' | 'unsupported';
+export type PlaybackEngine = 'pending' | 'native-hls' | 'hls-js' | 'media-element' | 'audio-node' | 'unsupported';
 
 export type UnavailableReason =
     | 'native-hls-playback'

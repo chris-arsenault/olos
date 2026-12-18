@@ -80,6 +80,27 @@ async function createTap(element: HTMLMediaElement): Promise<AudioTap> {
     source.connect(outputGain);
     outputGain.connect(context.destination);
 
+    return analyseSource(context, source, element);
+}
+
+// A live synth owns both the context and its connections to the speakers.
+// Keep one analyser per output so reopening cannot accumulate worklet nodes.
+const nodeTaps = new WeakMap<AudioNode, Promise<AudioTap>>();
+
+export function acquireNodeTap(source: AudioNode): Promise<AudioTap> {
+    const context = source.context;
+    if (!(context instanceof AudioContext)) {
+        return Promise.reject(new TypeError('Live analysis requires a real-time AudioContext'));
+    }
+    const existing = nodeTaps.get(source);
+    if (existing) return existing;
+
+    const created = analyseSource(context, source);
+    nodeTaps.set(source, created);
+    return created;
+}
+
+async function analyseSource(context: AudioContext, source: AudioNode, element?: HTMLMediaElement): Promise<AudioTap> {
     let latest: FeatureSnapshot | undefined;
     let silentFrames = 0;
     let flatlined = false;
@@ -89,7 +110,7 @@ async function createTap(element: HTMLMediaElement): Promise<AudioTap> {
     let fallback: AnalyserAnalysis | undefined;
 
     const noteSilence = (level: number) => {
-        if (level === 0 && !element.paused) {
+        if (level === 0 && !element?.paused) {
             silentFrames += 1;
             if (silentFrames >= FLATLINE_FRAME_LIMIT) {
                 flatlined = true;
@@ -230,7 +251,7 @@ async function createTap(element: HTMLMediaElement): Promise<AudioTap> {
                 analysisConnected = true;
             }
 
-            if (context.state !== 'running') {
+            if (element && context.state !== 'running') {
                 await context.resume();
             }
         },

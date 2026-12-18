@@ -1,6 +1,6 @@
 # Olos
 
-A WebGL2 music visualizer for an existing audio element. Audio analysis drives a modular
+A WebGL2 music visualizer for an existing audio element or live Web Audio graph. Audio analysis drives a modular
 render graph, continuous movement and transitions between eight authored compositions.
 
 ## Studio
@@ -17,7 +17,7 @@ graph editor and diagnostics. See the [Studio guide](studio/README.md).
 
 Install from Git with `pnpm add olos@git+https://github.com/chris-arsenault/olos.git#main`.
 Pin the full commit in place of `main` for a reproducible release. The package exports
-TypeScript source for Vite 6 and React 19. The host builds it without a prepare script.
+TypeScript source for Vite 6 or 7 and React 19. The host builds it without a prepare script.
 
 Add the plugin to the host's Vite configuration. It bundles the AudioWorklet and serves
 the mask library at `/masks/` in development and production.
@@ -58,6 +58,28 @@ For a custom canvas, `olos/kernel` exports `resolveAvailability`, `startKernel` 
 `createConductor`. Check availability before starting, call
 `handle.setConductor(createConductor())` for automatic performances, and call
 `handle.stop()` when the surface closes. Studio and React Flow stay outside the player.
+
+### Live Web Audio
+
+For a synth or mixer, pass its stereo output node as `source` and provide `isPlaying`.
+The host owns the speaker connection and starts the context from a user gesture.
+Olos reads the context clock while the transport runs. Stopping the kernel disconnects
+only analysis. Use one active kernel per source.
+
+```ts
+const { resolveAvailability, startKernel, createConductor } = await import('olos/kernel');
+const support = resolveAvailability('audio-node');
+if (support.available) {
+    const handle = startKernel({
+        source: masterOutput, isPlaying: () => transport.running, canvas,
+        trackId: 'live', trackDurationSeconds: 0,
+        prefersReducedMotion: support.prefersReducedMotion,
+        onReadout: updateMeters,
+    });
+    handle.setConductor(createConductor());
+    dialog.addEventListener('close', () => handle.stop(), { once: true });
+}
+```
 
 ## Development
 

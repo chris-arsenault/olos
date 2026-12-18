@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { acquireTap } from './audio-tap';
+import { acquireNodeTap, acquireTap } from './audio-tap';
 
 class FakeAudioNode {
     readonly connect = vi.fn();
@@ -52,6 +52,28 @@ describe('audio tap lifetime', () => {
         vi.unstubAllGlobals();
         FakeAudioContext.instances = [];
         FakeAudioWorkletNode.instances = [];
+    });
+
+    test('a live node only gains a removable analysis branch and keeps its own playback policy', async () => {
+        vi.stubGlobal('AudioContext', FakeAudioContext);
+        vi.stubGlobal('AudioWorkletNode', FakeAudioWorkletNode);
+        const context = new FakeAudioContext();
+        context.state = 'suspended';
+        const source = Object.assign(context.source, { context }) as unknown as AudioNode;
+        const tap = await acquireNodeTap(source);
+        await tap.resume();
+        expect(context.resume).not.toHaveBeenCalled();
+        expect(context.createGain).not.toHaveBeenCalled();
+        expect(context.createMediaElementSource).not.toHaveBeenCalled();
+        const [analyser] = FakeAudioWorkletNode.instances;
+        expect(context.source.connect).toHaveBeenCalledExactlyOnceWith(analyser);
+        tap.dispose();
+        expect(context.source.disconnect).toHaveBeenCalledExactlyOnceWith(analyser);
+        expect(await acquireNodeTap(source)).toBe(tap);
+        await tap.resume();
+        expect(context.source.connect).toHaveBeenCalledTimes(2);
+        expect(context.audioWorklet.addModule).toHaveBeenCalledOnce();
+        tap.dispose();
     });
 
     test('the longer stereo windows only connect while listening for musical sections', async () => {

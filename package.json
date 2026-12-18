@@ -29,7 +29,7 @@
   "peerDependencies": {
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "vite": "^6.0.0"
+    "vite": "^6.0.0 || ^7.0.0"
   },
   "dependencies": {
     "esbuild": "0.25.12"
