@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+studio/audio/
+assets/*/output/
+*.log
+.idea/
+.DS_Store
+.env*
+.sulion-paste/
