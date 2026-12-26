@@ -28,7 +28,7 @@ mat2 rot(float a){
 }
 vec3 glass(float h){
     vec3 c=.5+.5*cos(6.283185*(h+vec3(0.,.667,.333)));
-    return c*c*c;
+    return c*c;
 }
 float line(float d, float k){
     return 1./(1.+k*k*d*d);
@@ -79,15 +79,19 @@ float distanceToVault(vec3 p){
 // Follow the same orbit at the surface. Each ancestor contributes its
 // own leading and coloured bevels in its local coordinate system.
 vec3 enamel(vec3 surface,float h,float travel){
+    float chord=abs(surface.y-surface.z);
+    // Tie the palette to position within a cell. Adjacent faces keep
+    // different hues even when the track holds a single chord.
+    float localHue=h+.37*sin(10.*surface.x+13.*chord+travel)+.49*surface.z;
     vec3 p=surface;
     vec3 col=vec3(0.);
-    float spread=.042+.37*sin(travel)*sin(travel);
+    float spread=.24+.09*sin(travel)*sin(travel);
     vec3 dispersion=vec3(-1.,0.,1.)*(.006+.014*uSplit);
     for(int i=0;i<=LEVELS;i++){
         float k=float(i);
         float rim=min(abs(p.y-.26),abs(p.z-.3));
         float edge=abs(p.x-p.y);
-        float phase=h+(.065+.44*spread)*k+spread*sin(8.*p.x+k+travel);
+        float phase=localHue+.38*k+spread*sin(9.*p.x+5.*p.z+k+travel);
         vec3 hue=glass(phase);
         float stripe=.5+.5*cos(167.*abs(rim-.11));
         float high=line(edge,125.)+line(rim,103.);
@@ -101,26 +105,24 @@ vec3 enamel(vec3 surface,float h,float travel){
     }
     vec2 uv=fract(.5+.48*p.yz);
     vec3 inlay=texelFetch(uSource,ivec2(uv*vec2(textureSize(uSource,0))),0).rgb;
-    float chord=abs(surface.y-surface.z);
     float seam=surface.x-.585;
     vec3 rail=seam-dispersion;
-    col+=glass(h-.03)*line(chord-.096,68.)*2.8;
-    col+=2.1/(1.+rail*rail*17550.)+glass(h)*(line(seam,37.)*2.4+1.8*line(seam+.066,149.));
-    col+=glass(h+.17)*line(chord-.061,127.)*2.2;
+    col+=glass(localHue-.23)*line(chord-.096,68.)*2.8;
+    col+=2.1/(1.+rail*rail*17550.)+glass(localHue+.38)*(line(seam,37.)*2.4+1.8*line(seam+.066,149.));
+    col+=glass(localHue+.14)*line(chord-.061,127.)*2.2;
     col*=.28+.47*line(seam,21.)+.31*line(chord,7.);
     float fluting=abs(surface.y-.215)+.33*abs(surface.x-.62);
     float gold=.5+.5*cos(305.*fluting);
     col*=.56+.69*gold;
-    col+=glass(h+sin(31.*fluting)*.4)*(.18+.96*line(fluting-.18,113.))*gold*gold;
+    col+=glass(localHue+sin(31.*fluting)*.4)*(.26+1.24*line(fluting-.18,113.))*gold*gold;
     col+=vec3(.5,.48,.44)*line(abs(chord-.093)-.017,240.);
     col+=inlay*(.14+.74*line(chord-.09,26.));
-    // Strip the common white component of overlapping filaments before
-    // their highlights enter the feedback and exposure passes.
+    // Remove the white shared by overlapping filaments before lighting the edges.
     float white=min(col.r,min(col.g,col.b));
-    float localHue=h+(.08+.27*sin(travel)*sin(travel))*sin(18.*surface.x+9.*chord);
-    vec3 pigment=.66+glass(localHue)*.71;
-    vec3 highlights=glass(localHue+.18)*line(chord-.082,175.);
-    return (col-.69*white)*pigment+highlights+vec3(.8,.6,.32)*line(seam,212.);
+    vec3 pigment=.30+glass(localHue)*1.12;
+    vec3 highlights=glass(localHue+.52)*(line(chord-.082,175.)+line(fluting-.09,98.));
+    vec3 glints=glass(localHue+.43+fluting)*(.12+1.13*line(fluting-.17,62.));
+    return (col-.71*white)*pigment+glints*gold+highlights+vec3(.8,.6,.32)*line(seam,212.);
 }
 
 void main(){
@@ -140,7 +142,8 @@ void main(){
     float tilt=sin(view);
     float wide=tilt*tilt*tilt*tilt;
     vec2 uv=(vUv-.5)*uResolution/min(uResolution.x,uResolution.y);
-    vec2 q=uv*(.525+.97*wide);
+    // The short edge spans 4*atan(factor/2), about 139 to 189 degrees.
+    vec2 q=uv*(1.39+.78*wide);
     vec3 ray=vec3(2.*q,1.-dot(q,q))/(1.+dot(q,q));
     ray.xy=rot(1.64*wide*sin(1.29*view))*ray.xy;
     ray.yz=rot(-.61548+.49*wide)*ray.yz;

@@ -222,11 +222,10 @@ export function morphology(piece: string, cycles: Cycles, transit = 0, reason?: 
                     p.fold += 0.14 * shape;
                 }
                 if (node === 'lens') {
-                    // Keep the three mirrors meeting at the vanishing point.
-                    p.zoom = 1 + 0.12 * (1 + depth);
-                    p.pan *= 0.28;
-                    p.lift *= 0.42;
-                    p.roll *= 0.17;
+                    // The fractal projects its own wide view. Keep the lens
+                    // from cropping the outer cells or reflecting the edges.
+                    p.zoom = 1;
+                    p.pan = p.lift = p.roll = p.bend = 0;
                     p.iris = PRISM_IRIS;
                     p.light *= 0.055;
                     p.film *= 0.17;
