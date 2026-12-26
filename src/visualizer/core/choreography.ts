@@ -12,8 +12,12 @@ export const STAGES = {
     bloom:     { hue: 0.88, bank: -0.78, distance: 0.11, curl: 0.80, lace: 1.06 },
     sideband:  { hue: 0.81, bank: -0.04, distance: 0.62, curl: 0.02, lace: 0.12 },
     moth:      { hue: 0.73, bank: 0.36, distance: 0.18, curl: 0.67, lace: 0.92 },
+    prism:     { hue: 0.01, bank: 0.72, distance: 0.06, curl: 0.91, lace: 0.35 },
 };
 export type Stage = keyof typeof STAGES;
+
+// Keep the background behind the mirrors, even at the corners of the lens.
+export const PRISM_IRIS = -0.37;
 
 const tau = 2 * Math.PI;
 const wave = (turn: number) => Math.sin(tau * turn);

@@ -1,7 +1,7 @@
 # Olos
 
 A WebGL2 music visualizer for an existing audio element or live Web Audio graph. Audio analysis drives a modular
-render graph, continuous movement and transitions between eight authored compositions.
+render graph, continuous movement and transitions between nine authored compositions.
 
 ## Studio
 

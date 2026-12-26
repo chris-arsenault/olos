@@ -1,3 +1,4 @@
+import { vaultBindings } from './transformers/prismatic-vault';
 import type { AuthoredScene } from '../core/authored-scene';
 import { bloom, bloomAxes, orrery, orreryAxes, sideband, sidebandAxes } from './studies';
 import { composition, link, trails, value } from './score';
@@ -324,6 +325,23 @@ export function moth(entropy: string, passage: Passage = 'opening', pins?: Varia
     return score;
 }
 
+export function prism(entropy: string, passage: Passage = 'opening'): AuthoredScene {
+    return composition('prism', entropy, [
+        { id: 'resonance', pluginId: 'AudioImpulseField:centre-shockwave' },
+        { id: 'jewels', pluginId: 'RoseWindow' },
+        { id: 'facets', pluginId: 'PrismaticVault', bindings: vaultBindings(passage) },
+        { id: 'transport', pluginId: 'SceneHistoryWarp:zoom', parameters: { strength: 0.28 }, bindings: [] },
+        {
+            id: 'memory', pluginId: 'SceneStateCombine:deposit',
+            parameters: { historyWeight: 0.0001, inject: 1.08, sourceWeight: 1.35 }, bindings: [],
+        },
+    ], [
+        link('resonance', 'impulse', 'jewels', 'field'),
+        link('jewels', 'color', 'facets', 'source'),
+        ...trails('facets'),
+    ], 0.76);
+}
+
 export const COMPOSITIONS: readonly Composition[] = [
     { id: 'filament', title: 'Filament', minimumSeconds: 66, score: filament },
     { id: 'tidelands', title: 'Tidelands', minimumSeconds: 64, score: tidelands },
@@ -332,5 +350,6 @@ export const COMPOSITIONS: readonly Composition[] = [
     { id: 'orrery', title: 'Orrery', minimumSeconds: 68, score: orrery, axes: orreryAxes },
     { id: 'bloom', title: 'Acid Bloom', minimumSeconds: 60, score: bloom, axes: bloomAxes },
     { id: 'sideband', title: 'Sideband', minimumSeconds: 50, score: sideband, axes: sidebandAxes },
+    { id: 'prism', title: 'Prism', minimumSeconds: 56, score: prism },
     { id: 'moth', title: 'Moth', minimumSeconds: 56, score: moth, axes: mothAxes },
 ];

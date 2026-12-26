@@ -1,4 +1,4 @@
-import { choreography } from './choreography';
+import { choreography, PRISM_IRIS } from './choreography';
 import { advanceMotion, restingMotion, type Cycles } from './motion';
 import { CROSSFADE_SECONDS } from './layers';
 import { startProgramme, type ProgrammeFrame, type ProgrammeState } from './programme';
@@ -214,6 +214,22 @@ export function morphology(piece: string, cycles: Cycles, transit = 0, reason?: 
                 if (node === 'sun') {
                     p.radius *= 1 - 0.32 * shape;
                     p.arc += 0.26 * depth;
+                }
+                break;
+            case 'prism':
+                if (node === 'facets') {
+                    p.hue += 0.21 * dye;
+                    p.fold += 0.14 * shape;
+                }
+                if (node === 'lens') {
+                    // Keep the three mirrors meeting at the vanishing point.
+                    p.zoom = 1 + 0.12 * (1 + depth);
+                    p.pan *= 0.28;
+                    p.lift *= 0.42;
+                    p.roll *= 0.17;
+                    p.iris = PRISM_IRIS;
+                    p.light *= 0.055;
+                    p.film *= 0.17;
                 }
                 break;
             case 'vesper':

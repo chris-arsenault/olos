@@ -19,6 +19,7 @@ const scenery: Record<Stage, [string, string]> = {
     bloom: ['flower', 'water'],
     verdigris: ['join', 'source'],
     moth: ['tissue', 'overlay'],
+    prism: ['facets', 'source'],
     filament: ['air', 'overlay'],
     sideband: ['live', 'source'],
 };

@@ -94,3 +94,14 @@ test('the flower and the crown can share one flowing oil plate before the crown 
     expect(graph.order.find(node => node.instanceId === 'b_flower')?.inputs.water).toBe(oil);
     expect(graph.order.find(node => node.instanceId === 'exchange-subject')).toBeDefined();
 });
+
+test('Prism reflects the incoming scenery through its mirrors before releasing them', () => {
+    let state = redirect(settledScore(score('prism')), score('tidelands', 't_'), 'Harmony');
+    for (let i = 0; i < 80; i++) state = advanceMigration(state, 0.25);
+    const { graph } = compile(state);
+    const sun = graph.order.find(node => node.instanceId === 't_sun')!.outputs.color;
+    const mirrors = graph.order.find(node => node.instanceId === 'facets')!;
+    expect(mirrors.inputs.source).toBe(sun);
+    expect(graph.order.find(node => node.instanceId === 'lens')!.inputs.source).toBe(mirrors.outputs.color);
+    expect(graph.order.some(node => node.instanceId === 'jewels')).toBe(false);
+});

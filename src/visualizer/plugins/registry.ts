@@ -109,6 +109,7 @@ import { exchangeDefinitions } from './compositors/exchange';
 import { createEclipse } from './sources/eclipse';
 import { createHorizon } from './compositors/horizon';
 import { createRoseWindow } from './sources/rose-window';
+import { createPrismaticVault } from './transformers/prismatic-vault';
 import { createNave } from './transformers/nave';
 import { createMarbling, createInlay } from './sources/marbling';
 
@@ -231,6 +232,7 @@ export function allDefinitions(): VisualPluginDefinition[] {
         createEclipse(),
         createHorizon(),
         createRoseWindow(),
+        createPrismaticVault(),
         createNave(),
         createMarbling(),
         createInlay(),

@@ -1,5 +1,5 @@
 import { createRng } from '../core/random';
-import { STAGES, type Stage } from '../core/choreography';
+import { PRISM_IRIS, STAGES, type Stage } from '../core/choreography';
 import type { ParameterBinding } from '../core/bindings';
 import { AUTHORED_SCENE_VERSION, edgeIdFor, type AuthoredScene, type AuthoredNode, type AuthoredEdge } from '../core/authored-scene';
 import { layoutNodes } from '../core/graph-layout';
@@ -27,6 +27,7 @@ const materials: Record<Stage, readonly [string, string]> = {
     bloom: ['RoseWindow', 'Eclipse'],
     sideband: ['Marbling', 'Eclipse'],
     moth: ['RoseWindow', 'OilPlate'],
+    prism: ['OilPlate', 'Marbling'],
 };
 
 export function composition(stage: Stage, entropy: string, nodes: Node[], edges: AuthoredEdge[], exposure: number): AuthoredScene {
@@ -38,6 +39,7 @@ export function composition(stage: Stage, entropy: string, nodes: Node[], edges:
         filament: ['shock', 'impulse'], tidelands: ['tremor', 'impulse'], vesper: ['resonance', 'impulse'],
         verdigris: ['current', 'flow'], orrery: ['ripple', 'impulse'], bloom: ['current', 'flow'],
         sideband: ['current', 'flow'], moth: ['breath', 'flow'],
+        prism: ['resonance', 'impulse'],
     };
     const [field, port] = fields[stage];
     const material = createRng(entropy).fork('material').pick(materials[stage])!;
@@ -47,7 +49,8 @@ export function composition(stage: Stage, entropy: string, nodes: Node[], edges:
         { id: 'horizon', pluginId: 'Meridian', parameters: { hue, curl }, bindings: [value('glow', 'swell', 0, 1)] },
         { id: 'companion', pluginId: 'Guilloche', parameters: { hue: hue + 0.39, bearing: distance, lace },
             bindings: [value('attack', 'strike', 0, 1)] },
-        { id: 'lens', pluginId: 'StageLens', parameters: { hue }, bindings: [value('pulse', 'thump', 0, 1)] },
+        { id: 'lens', pluginId: 'StageLens', parameters: stage === 'prism' ? { hue, iris: PRISM_IRIS } : { hue },
+            bindings: [value('pulse', 'thump', 0, 1)] },
     );
     edges = [
         ...edges.filter(edge => edge !== source),
