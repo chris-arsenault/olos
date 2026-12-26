@@ -121,6 +121,30 @@ test('a blend carries the metal to the flower, a passage changes one choice and 
     expect(selectComposition(COMPOSITIONS, 'c', next, undefined, 'orrery').composition.id).not.toBe('orrery');
 });
 
+test.each(['sideband', 'moth'])('a sustained texture change after %s selects Prism once per cycle', piece => {
+    const conductor = createConductor();
+    const bright = chord([3500, 4900, 6200]);
+    let state = startProgramme(1);
+    const current = selectComposition(COMPOSITIONS, 'opening', undefined, piece);
+    for (let time = 0.125; time <= 48; time += 0.125) {
+        const step = conductor.advance(state, {
+            generation: 1, time, duration: 180, held: false, reset: false,
+            minimumSeconds: current.composition.minimumSeconds, deltaSeconds: 0.125,
+            features: silentFeatureBus(), spectrum: time < 18 || time >= 40 ? tonic : bright,
+        });
+        state = step.state;
+        if (step.cue !== 'next') continue;
+        const transition = conductor.transitionFrom(piece, {}, step);
+        expect(transition.reason).toBe('Texture');
+        expect(transition.preferred).toBe('prism');
+        const next = selectComposition(COMPOSITIONS, 'next', current, undefined, transition.preferred);
+        expect(next.composition.id).toBe('prism');
+        expect(next.remaining.some(item => item.id === 'prism')).toBe(false);
+        return;
+    }
+    throw new Error('No transition after the second change in texture');
+});
+
 test('a sustained harmony change redirects a migration once, without scheduling an answer over it', () => {
     const conductor = createConductor();
     let state = startProgramme(1);

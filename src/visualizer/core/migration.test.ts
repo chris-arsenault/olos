@@ -95,6 +95,20 @@ test('the flower and the crown can share one flowing oil plate before the crown 
     expect(graph.order.find(node => node.instanceId === 'exchange-subject')).toBeDefined();
 });
 
+test.each(['sideband', 'moth'])('the transition from %s to Prism settles on the wide fractal view', piece => {
+    let state = redirect(settledScore(score(piece)), score('prism', 'p_'), 'Texture');
+    for (let i = 0; i < 200 && travelling(state); i++) {
+        const next = advanceMigration(state, 0.25);
+        if (needsRewire(state, next)) compile(next);
+        state = next;
+    }
+    expect(travelling(state)).toBe(false);
+    const { graph, parameters } = compile(state);
+    const facets = graph.order.find(node => node.instanceId === 'p_facets')!;
+    expect(graph.order.find(node => node.instanceId === 'lens')!.inputs.source).toBe(facets.outputs.color);
+    expect(parameters.lens).toMatchObject({ zoom: 1, pan: 0, lift: 0, roll: 0, bend: 0 });
+});
+
 test('Prism reflects the incoming scenery through its mirrors before releasing them', () => {
     let state = redirect(settledScore(score('prism')), score('tidelands', 't_'), 'Harmony');
     for (let i = 0; i < 80; i++) state = advanceMigration(state, 0.25);

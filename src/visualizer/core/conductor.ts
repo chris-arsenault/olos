@@ -262,8 +262,11 @@ export function transitionFrom(piece: string, variation: Variation, direction: D
     const reason = direction.last?.reason;
     let preferred: string | undefined;
     if (reason === 'Texture') {
-        // Fluted chrome echoes the flower. Printed halftones break into city blocks.
-        preferred = piece === 'orrery' ? 'bloom' : piece === 'bloom' ? 'sideband' : 'moth';
+        // City blocks and folded wings both carry into Prism's repeating cells.
+        if (piece === 'sideband' || piece === 'moth') preferred = 'prism';
+        else if (piece === 'orrery') preferred = 'bloom';
+        else if (piece === 'bloom') preferred = 'sideband';
+        else preferred = 'moth';
     } else if (reason === 'Rhythm') {
         preferred = piece === 'sideband' ? 'filament' : 'sideband';
     } else if (reason === 'Harmony') {

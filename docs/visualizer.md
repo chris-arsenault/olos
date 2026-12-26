@@ -21,6 +21,8 @@ Olos Studio so development instruments and React Flow never enter the public app
 
 The public player rotates through nine authored compositions. Each is a complete, editable plugin graph.
 Each play gets fresh instance seeds. The scheduler covers the catalogue before repeating a piece.
+Prism can open a performance. When a sustained change in musical texture cues a new piece
+after Sideband or Moth, the player prefers Prism if it is still available in the cycle.
 
 The subject shares its motion field with an animated horizon, an engraved second figure and
 a material chosen from two compatible plugins per score. A moving lens brings these parts
