@@ -333,13 +333,13 @@ export function prism(entropy: string, passage: Passage = 'opening'): AuthoredSc
         { id: 'transport', pluginId: 'SceneHistoryWarp:zoom', parameters: { strength: 0.28 }, bindings: [] },
         {
             id: 'memory', pluginId: 'SceneStateCombine:deposit',
-            parameters: { historyWeight: 0.0001, inject: 1.08, sourceWeight: 1.35 }, bindings: [],
+            parameters: { historyWeight: 0.000001, inject: 1.06, sourceWeight: 1.64 }, bindings: [],
         },
     ], [
         link('resonance', 'impulse', 'jewels', 'field'),
         link('jewels', 'color', 'facets', 'source'),
         ...trails('facets'),
-    ], 0.76);
+    ], 0.69);
 }
 
 export const COMPOSITIONS: readonly Composition[] = [

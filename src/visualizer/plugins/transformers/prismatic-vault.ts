@@ -13,6 +13,8 @@ uniform float uReducedMotion;
 uniform float uPhase;
 uniform float uTravel;
 uniform float uTurn;
+uniform float uTwist;
+uniform float uView;
 uniform float uFold;
 uniform float uHue;
 uniform float uPower;
@@ -20,109 +22,160 @@ uniform float uFlare;
 uniform float uPush;
 uniform float uSplit;
 
-const float TAU = 6.2831853;
-mat2 rotate(float a) {
-    float c=cos(a), s=sin(a);
+mat2 rot(float a){
+    float c=cos(a),s=sin(a);
     return mat2(c,s,-s,c);
 }
-vec3 glass(float hue) {
-    vec3 c=.5+.5*cos(TAU*(hue+vec3(0.,.667,.333)));
+vec3 glass(float h){
+    vec3 c=.5+.5*cos(6.283185*(h+vec3(0.,.667,.333)));
     return c*c*c;
 }
-float ridge(float d, float sharpness) {
-    return 1./(1.+d*d*sharpness*sharpness);
+float line(float d, float k){
+    return 1./(1.+k*k*d*d);
+}
+
+// Fold into the fundamental region of a cube. The largest coordinate
+// is the distance along the normal of the closest face from inside.
+vec3 chamber(vec3 p){
+    p=abs(p);
+    if(p.x<p.y)p.xy=p.yx;
+    if(p.x<p.z)p.xz=p.zx;
+    if(p.y<p.z)p.yz=p.zy;
+    return p;
+}
+
+mat2 xy, yz, xz;
+float scale, offset;
+vec3 domain(vec3 p){
+    p=chamber(p);
+    vec3 n=vec3(-1.,1.,1.)*.57735027;
+    p-=2.*max(dot(p,n)-offset,0.)*n;
+    return chamber(p);
+}
+
+// Menger sponge with a moving local frame. Translate to a child before
+// rotating. Reflected siblings inherit opposite handedness, and the inner
+// copies tumble about an additional axis without turning the parent.
+vec3 child(vec3 p,int depth){
+    p=p*scale-vec3(scale-1.,scale-1.,0.);
+    p.z=1.-abs(p.z-1.);
+    if(depth>0)p.xz=xz*p.xz;
+    p.xy=xy*p.xy;
+    p.yz=yz*p.yz;
+    return chamber(p);
+}
+
+const int LEVELS=3;
+float distanceToVault(vec3 p){
+    p=domain(p);
+    float size=1.;
+    for(int i=0;i<LEVELS;i++){
+        p=child(p,i);
+        size*=scale;
+    }
+    return (p.x-1.)/size;
+}
+
+// Follow the same orbit at the surface. Each ancestor contributes its
+// own leading and coloured bevels in its local coordinate system.
+vec3 enamel(vec3 surface,float h,float travel){
+    vec3 p=surface;
+    vec3 col=vec3(0.);
+    float spread=.042+.37*sin(travel)*sin(travel);
+    vec3 dispersion=vec3(-1.,0.,1.)*(.006+.014*uSplit);
+    for(int i=0;i<=LEVELS;i++){
+        float k=float(i);
+        float rim=min(abs(p.y-.26),abs(p.z-.3));
+        float edge=abs(p.x-p.y);
+        float phase=h+(.065+.44*spread)*k+spread*sin(8.*p.x+k+travel);
+        vec3 hue=glass(phase);
+        float stripe=.5+.5*cos(167.*abs(rim-.11));
+        float high=line(edge,125.)+line(rim,103.);
+        vec3 metal=vec3(.065,.06,.075)+hue*.62;
+        vec3 fine=glass(phase+.45*sin(25.*edge-2.*k))*(.17+line(rim-.09,110.));
+        col+=(metal*(.06+.87*stripe*stripe+line(edge,25.))+fine*stripe+high*(hue+vec3(.21,.16,.11)))*pow(.68,k);
+        float lip=abs(p.y-.23)-.06;
+        vec3 prism=lip+dispersion;
+        col+=(hue*line(lip,44.)*1.7+.62/(1.+prism*prism*14400.))*pow(.62,k);
+        if(i<LEVELS)p=child(p,i);
+    }
+    vec2 uv=fract(.5+.48*p.yz);
+    vec3 inlay=texelFetch(uSource,ivec2(uv*vec2(textureSize(uSource,0))),0).rgb;
+    float chord=abs(surface.y-surface.z);
+    float seam=surface.x-.585;
+    vec3 rail=seam-dispersion;
+    col+=glass(h-.03)*line(chord-.096,68.)*2.8;
+    col+=2.1/(1.+rail*rail*17550.)+glass(h)*(line(seam,37.)*2.4+1.8*line(seam+.066,149.));
+    col+=glass(h+.17)*line(chord-.061,127.)*2.2;
+    col*=.28+.47*line(seam,21.)+.31*line(chord,7.);
+    float fluting=abs(surface.y-.215)+.33*abs(surface.x-.62);
+    float gold=.5+.5*cos(305.*fluting);
+    col*=.56+.69*gold;
+    col+=glass(h+sin(31.*fluting)*.4)*(.18+.96*line(fluting-.18,113.))*gold*gold;
+    col+=vec3(.5,.48,.44)*line(abs(chord-.093)-.017,240.);
+    col+=inlay*(.14+.74*line(chord-.09,26.));
+    // Strip the common white component of overlapping filaments before
+    // their highlights enter the feedback and exposure passes.
+    float white=min(col.r,min(col.g,col.b));
+    float localHue=h+(.08+.27*sin(travel)*sin(travel))*sin(18.*surface.x+9.*chord);
+    vec3 pigment=.66+glass(localHue)*.71;
+    vec3 highlights=glass(localHue+.18)*line(chord-.082,175.);
+    return (col-.69*white)*pigment+highlights+vec3(.8,.6,.32)*line(seam,212.);
 }
 
 void main(){
     float motion=1.-uReducedMotion;
     float travel=uTravel*motion;
-    float bend=uFold*motion;
-    vec2 p=(vUv-.5)*uResolution/min(uResolution.x,uResolution.y);
-    // Swing a second mirror through the foreground as the tunnel rolls.
-    // Its reflected vanishing point comes into view, then rejoins the first.
-    float swing=max(0.,bend-.14)*(.64+.36*sin(1.9*travel));
-    p=rotate(uTurn*motion)*p;
-    p.y=abs(p.y+.97-1.78*swing)-.97+1.46*swing;
-    float r=length(p);
-    p=rotate(bend*r*r)*p;
-    // Reflect the three walls into one half-wall. The perpendicular distance
-    // to it sets depth, so a cross-section has straight sides all the way out.
-    p.x=abs(p.x);
-    vec2 n=vec2(.5,.8660254);
-    p-=2.*max(dot(n,p),0.)*n;
-    float radius=max(.0001,-p.y);
-    float side=abs(p.x)/radius;
-    float z=log2(radius/.165)-travel-.09*uPush*motion;
-    float seam=abs(fract(.5*z+.5)-.5)*2.;
-    float arch=sin(3.141593*z);
-    // Fold the ribs back on themselves as each lintel passes.
-    float joint=abs(seam-.36);
-    float facet=abs(side-.86-.27*bend*arch-.24*joint+.09*abs(joint-.21));
-    float beam=seam+.045*bend*facet+.045*max(.35-facet,0.);
-    float inset=max(facet-.29,abs(seam-.66)-.18);
-    float bevel=abs(inset)-.053;
+    float turn=uTurn*motion;
+    float twist=uTwist*motion;
+    offset=.039+.036*sin(travel+.43)+.013*uPush*motion;
+    scale=2.52+.085*sin(turn+.71)+.065*uFold*motion;
+    xy=rot(.17*sin(travel+.52));
+    yz=rot(.175*sin(turn-.64));
+    xz=rot(twist+.12);
 
-    // Project the reflected plate into each bay. Repeated bevels cut the
-    // surface into long flutes, stepped recesses and inset glass panels.
-    vec2 q=vec2(facet,abs(seam-.52));
-    q.y+=bend*.09*sin(9.*q.x+travel);
-    vec2 uv=fract(.5+q*vec2(1.15,1.8));
-    vec3 jewel=texelFetch(uSource,ivec2(uv*vec2(textureSize(uSource,0))),0).rgb;
+    // Look out from the central cavity along a body diagonal. Widen
+    // stereographically as the view moves towards an edge.
+    float view=uView*motion;
+    float tilt=sin(view);
+    float wide=tilt*tilt*tilt*tilt;
+    vec2 uv=(vUv-.5)*uResolution/min(uResolution.x,uResolution.y);
+    vec2 q=uv*(.525+.97*wide);
+    vec3 ray=vec3(2.*q,1.-dot(q,q))/(1.+dot(q,q));
+    ray.xy=rot(1.64*wide*sin(1.29*view))*ray.xy;
+    ray.yz=rot(-.61548+.49*wide)*ray.yz;
+    ray.xz=rot(.7854+.15*sin(.75*view)*tilt)*ray.xz;
+    vec3 eye=vec3(.02+.03*cos(view*1.29));
 
-    float hue=uHue+.055*sin(uPhase+travel+z*1.5)+.29*sin(1.7*travel)*abs(sin(travel));
-    hue+=swing*(.68*sin(4.*side+travel)+.51*arch);
-    float fire=.5+.5*cos(uPhase+.85*travel+z*2.22);
-    vec3 base=glass(hue);
-    vec3 metal=.08+base;
-    vec3 relief=vec3(0.);
-    float scale=1.;
-    for(int i=0;i<4;i++){
-        q=abs(q-vec2(.32,.17));
-        if(q.y>q.x) q=q.yx;
-        float d=min(q.y,abs(q.x-.28));
-        float glint=ridge(d,64.);
-        relief+=scale*(metal*(.09+.82*glint)+glass(hue+.16*float(i))*.33*ridge(d-.025,69.));
-        q*=1.67;
-        scale*=.73;
+    float depth=.02;
+    float steps=0.;
+    float pixel=1./min(uResolution.x,uResolution.y);
+    for(int i=0;i<40;i++){
+        float gap=distanceToVault(eye+ray*depth);
+        if(gap<.48*pixel*depth||depth>2.3)break;
+        depth+=gap;
+        steps+=1.;
     }
-    float flute=facet+.18*abs(arch)+.19*abs(seam-.61);
-    float grooves=cos(73.*flute+2.*sin(21.*flute));
-    float rails=ridge(abs(flute-.39)-.055,81.)+.48*ridge(flute-.11,86.);
-    vec3 pigment=glass(hue+.34*sin(22.*flute+travel));
-    vec3 walls=relief*(.39+.23*grooves)+pigment*(.09+.084*grooves+rails);
-    walls+=jewel*(.24+1.4*ridge(inset,19.));
-    walls+=glass(hue+.37)*ridge(bevel,97.)+metal*ridge(inset,63.);
-    walls+=vec3(.17,.14,.13)*ridge(abs(bevel)-.034,85.);
-    walls*=clamp(11.*inset+1.35,.015,1.);
-
-    // Neighbouring wavelengths leave each bevel at different angles.
-    vec3 edge=beam+vec3(-1.,0.,1.)*(.019+.036*uSplit);
-    vec3 spectrum=1./(1.+edge*edge*2700.);
-    float trim=ridge(beam-.13,67.)+.56*ridge(beam-.22,90.);
-    float rib=facet-.62+.26*abs(joint-.21);
-    float crossbar=(ridge(rib,59.)+ridge(rib-.07,74.))*ridge(beam,3.5);
-    vec3 neon=base*(1.22*ridge(beam,10.)+trim)+glass(hue+.11)*crossbar;
-    neon+=spectrum*(.48+base*1.24)+vec3(1.,.74,.31)*crossbar*ridge(beam,10.)*3.;
-    float lamp=.021+1.4*uPower*uPower+.53*uFlare;
-    float falloff=1./(1.+3.6*r*r);
-    vec3 light=(walls+neon*(.86+1.28*fire))*lamp*falloff;
-    // Limit subpixel repeats near the vanishing point with a faceted cap.
-    float cap=max(radius,.91*abs(p.x));
-    light*=clamp((cap-.019)*13.,0.,1.);
-    float star=cap+.004*cos(9.*atan(p.x,max(radius,.0001))+travel);
-    light+=glass(hue+.43)*(ridge(star-.021,370.)*.37+ridge(cap,130.));
-    light+=base*ridge(cap-.043,260.)*(.21+lamp);
-    fragColor=vec4(light,1.);
+    if(depth>2.3){
+        fragColor=vec4(.002,.002,.004,1.);
+        return;
+    }
+    float dye=sin(.86*travel);
+    vec3 col=enamel(domain(eye+ray*depth),uHue+.66*dye*dye+.04*sin(uPhase),travel);
+    float light=.018+.92*uPower+.37*uFlare;
+    fragColor=vec4(col*light*exp(-.045*steps),1.);
 }`;
 
 export function vaultBindings(passage: Passage): ParameterBinding[] {
     const answer = passage === 'answer';
     return [
-        { ...value('travel', 'bass', 0, answer ? 0.87 : 0.52), mode: 'rate' },
-        { ...value('turn', 'mid', 0, answer ? 1.34 : 0.125), mode: 'rate' },
+        { ...value('travel', 'bass', 0, answer ? 1.17 : 0.94), mode: 'rate' },
+        { ...value('turn', 'mid', 0, answer ? 1.54 : 1.21), mode: 'rate' },
+        { ...value('twist', 'highMid', 0, answer ? -1.08 : 0.83), mode: 'rate' },
+        { ...value('view', 'lowMid', 0, answer ? 0.68 : 0.44), mode: 'rate' },
         value('fold', 'unfold', answer ? 0.24 : 0, answer ? 0.59 : 0.28),
         value('hue', 'accent', -0.47, 0.49, 0.26),
-        value('power', 'rms', 0, 1, 0.09, 0.26),
+        value('power', 'rms', 0, 1, 0.17, 0.37),
         value('flare', 'strike', 0, 1),
         value('push', 'thump', 0, 1),
         value('split', 'trebleExcite', 0.2, 1, 0.03, 0.22),
@@ -134,9 +187,9 @@ export function createPrismaticVault() {
         id: 'PrismaticVault', category: 'transformer', capabilities: ['perspective'],
         inputs: [{ name: 'source', type: 'color-texture', required: true }],
         outputs: [{ name: 'color', type: 'color-texture' }],
-        activationWeight: 0, fragment: FRAGMENT,
+        activationWeight: 0, fragment: FRAGMENT, gpuCost: 2,
         character: character({ geometricOrder: 0.97, motionEnergy: 0.76 }),
         bindings: vaultBindings('opening'),
-        parameters: { travel: 0, turn: 0, fold: 0, hue: 0, power: 0.6, flare: 0, push: 0, split: 0.3 },
+        parameters: { travel: 0, turn: 0, twist: 0, view: 0, fold: 0, hue: 0, power: 0.6, flare: 0, push: 0, split: 0.3 },
     });
 }

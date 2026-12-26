@@ -37,7 +37,7 @@ into strands, reflects the changing landscape and takes on the surface of oil or
 | Orrery | A chrome crown turns above a sunset. Two small satellites swell out of phase. | The camera moves inside the dial and the pearl expands when the pulses coincide. | 68 s |
 | Acid Bloom | Two oil plates circulate behind a screen-printed flower. | The petals expand and an eye opens and closes as the plates fall in and out of phase. | 60 s |
 | Sideband | A train passes a city whose reflection is pulled by a current. | The same current pulls blocks out of previous frames. A repair band restores the skyline. | 50 s |
-| Prism | Bass carries the viewer through three mirrored walls. Strikes light the bevels and treble separates their colors. | The walls fold farther inward as midrange spins the tunnel faster. | 56 s |
+| Prism | Bass and midrange turn the cells of a three-dimensional fractal on separate axes. High mids tumble the smaller copies inside them. | The inner rotation reverses and the view swings faster between the corners and edges. | 56 s |
 
 The public player runs [Performance](#performance) automatically. Section changes can cue
 a second passage after 29% of the reference duration and a move toward another piece after 66%, with at
@@ -350,7 +350,7 @@ the swatches with the colour they appear to have in the final frame.
 | Orrery | Compare `sky.color` with `crown.color`. The rays hit a fluted torus, a central sphere and two satellites. Reflected directions sample the sky or the strip lights behind the camera. | [Paul Debevec on reflection mapping](https://www.pauldebevec.com/ReflectionMapping/) |
 | Acid Bloom | Compare `oil.color` and `water.color` with `flower.color`. The channels hold liquid density, contour bands and trapped air. The print cuts outlines from both plates and displaces its halftone on attacks. | [Joshua White on projecting dyed liquids](https://www.livedesignonline.com/theatre/deja-view-joshua-light-show-back) and [Cooper Hewitt on vibrating poster colours](https://www.cooperhewitt.org/2013/01/29/good-vibrations/) |
 | Sideband | Blue in `packets.blocks` marks missing blocks. Compare `city.color`, `live.color` and `carry.color`. The fresh picture and transported memory take complementary portions of the screen. The motion is synthetic and the codec stays intact. | [Smithsonian on datamoshing](https://americanart.si.edu/artwork/monster-movie-86385) and [Datamoshing with Optical Flow](https://yaksoy.github.io/datamosh/) |
-| Prism | Compare `jewels.color` with `facets.color`. The mirrored walls repeat the stained glass at logarithmic depth intervals. Watch the second vanishing point enter as the walls fold. | [PrismaticVault](../src/visualizer/plugins/transformers/prismatic-vault.ts) |
+| Prism | Compare `jewels.color` with `facets.color`. The stained glass sits inside the smallest cells. Hold `view` steady and vary `travel`, `turn` and `twist` to see the internal rotations. | [PrismaticVault](../src/visualizer/plugins/transformers/prismatic-vault.ts) |
 
 The default motion field is half the image width and height. At reduced quality it can
 be smaller still. For an unfiltered read, multiply the normalized coordinates by the

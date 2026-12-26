@@ -8,7 +8,8 @@ import { createImpactBus } from '../core/impact';
 import { silentFeatureBus } from '../core/features';
 import { initialClock } from '../core/clock';
 import type { FrameContext } from '../core/plugin';
-import { COMPOSITIONS } from './compositions';
+import { resolveParameters } from '../core/parameters';
+import { COMPOSITIONS, prism } from './compositions';
 import { createM1Registry } from './registry';
 import { createOnsetTrain, type OnsetTrain } from './fields/onset-train';
 import { createRibbonPath, type Ribbon } from './sources/ribbon-path';
@@ -89,6 +90,25 @@ describe.each(COMPOSITIONS)('$title', piece => {
             expect(live.has(graph.present!)).toBe(true);
         }
     });
+});
+
+test('Prism turns three local axes independently of the camera and reverses the inner rotation', () => {
+    const axes = ['travel', 'turn', 'twist', 'view'];
+    for (const passage of ['opening', 'answer'] as const) {
+        const resolved = resolveAuthoredScene(prism('axes', passage), registry);
+        if (!resolved.ok) throw new Error(JSON.stringify(resolved.problems));
+        const { parameters, bindings } = resolved.scene;
+        const drive = bindings.find(node => node.instanceId === 'facets')!.bindings;
+        for (const [i, band] of ['bass', 'mid', 'highMid', 'lowMid'].entries()) {
+            const bus = silentFeatureBus({ [band]: 0.8 });
+            const first = resolveParameters(parameters.facets, drive, bus, 0.25);
+            const next = resolveParameters(first, drive, bus, 0.25);
+            expect(axes.filter(axis => first[axis] !== next[axis])).toEqual([axes[i]]);
+            const sign = band === 'highMid' && passage === 'answer' ? -1 : 1;
+            expect(sign * (next[axes[i]] - first[axes[i]])).toBeGreaterThan(0);
+            expect(resolveParameters(next, drive, bus, 0)).toEqual(next);
+        }
+    }
 });
 
 function ribbonScene() {
